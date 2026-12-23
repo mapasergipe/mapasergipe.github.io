@@ -324,7 +324,7 @@ const __MEAS={on:false},__FLIP={on:false};
 // cores de janela acesa (já desenhadas à noite) e de vidro comum: usadas para acender as janelas por cima do escuro
 let REG_LUZ=null;const LUZ_COR=new Set(['#ffd98a','#ffe9b8','#ffe3a0','#fff0c8','#ffe9a8','#fff6c8','#ffd36e']),VIDRO_COR=new Set(['#7fb3c9','#5a8aa8','#4a6fa5','#3a5f7a']);
 function regLuz(x,y,w,h,c){if(C.globalAlpha<.9||w*h<4||h<2)return;const v=VIDRO_COR.has(c);if(v&&(w<4||w>22||h<5||h>26))return;const m=C.getTransform();REG_LUZ.push({x:Math.round(x+m.e),y:Math.round(y+m.f),w:Math.round(w),h:Math.round(h),c,v});}
-function R(x,y,w,h,c){if(__MEAS.on){__mR(x,y,w,h);return;}if(REG_LUZ&&(LUZ_COR.has(c)||VIDRO_COR.has(c)))regLuz(x,y,w,h,c);const X=Math.round(x),Y=Math.round(y);C.fillStyle=c;C.fillRect(X,Y,Math.round(x+w)-X,Math.round(y+h)-Y);}
+function R(x,y,w,h,c){if((__MEAS.on&&C===window.__SCR)){__mR(x,y,w,h);return;}if(REG_LUZ&&(LUZ_COR.has(c)||VIDRO_COR.has(c)))regLuz(x,y,w,h,c);const X=Math.round(x),Y=Math.round(y);C.fillStyle=c;C.fillRect(X,Y,Math.round(x+w)-X,Math.round(y+h)-Y);}
 function circ(cx,cy,r,c){for(let dy=-r;dy<=r;dy++){const w=Math.round(Math.sqrt(r*r-dy*dy));R(cx-w,cy+dy,2*w+1,1,c);}}
 let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
 
@@ -445,7 +445,7 @@ function geraCoq(lean,swi,s){const k=lean+'|'+swi+'|'+s;if(COQC.has(k))return CO
   for(const [dx,dy] of [[-3,2],[2,3],[0,5]]){const X=cx+dx*s,Y=cy+dy*s,r=Math.max(1,Math.round(2.2*s));
     for(let yy=-r-1;yy<=r+1;yy++)for(let xx=-r-1;xx<=r+1;xx++){const d=xx*xx+yy*yy;if(d<=(r+1)*(r+1))px(X+xx,Y+yy,1,1,d<=r*r?(xx+yy<-r*.6?'#9a6a2e':'#6b4423'):'#2e1c12');}}
   const o={img:cv2,ox,oy,w:W,h:Hh};COQC.set(k,o);return o;}
-function blitCoq(o,x,y){const X=Math.round(x)-o.ox,Y=Math.round(y)-o.oy;if(__MEAS.on){R(X+o.w*.2,Y+8,o.w*.6,o.h-8,'#000');return;}C.drawImage(o.img,X,Y);}
+function blitCoq(o,x,y){const X=Math.round(x)-o.ox,Y=Math.round(y)-o.oy;if((__MEAS.on&&C===window.__SCR)){R(X+o.w*.2,Y+8,o.w*.6,o.h-8,'#000');return;}C.drawImage(o.img,X,Y);}
 function coqueiro(x,y,t,lean){const sw=Math.round(Math.sin(t*1.4+x*.1)*1.2);blitCoq(geraCoq(lean||0,Math.max(-1,Math.min(1,sw)),.62),x,y);}
 function texturaCopa(x,y,cs,P){let s=((x*31+y*17)|0)%9973+7;const rr=()=>{s=(s*16807)%2147483647;return s/2147483647;};
   const dentro=(px,py)=>cs.some(([a,b,r])=>(px-a)*(px-a)+(py-b)*(py-b)<=(r-1)*(r-1));let n=0;for(const c of cs)n+=c[2]*c[2];n=Math.round(n*.12);
@@ -2210,7 +2210,7 @@ function baseAgua(w,h,pal,vert){const k=w+'x'+h+pal+(vert?'v':'h');if(AGUA_C.has
   for(let i=0;i<w*h/400;i++){const x=Math.floor(rr()*w),y=Math.floor(rr()*h);g.fillStyle=rr()<.5?'rgba(255,255,255,.06)':'rgba(0,30,40,.07)';g.fillRect(x,y,4,2);}
   AGUA_C.set(k,cv2);return cv2;}
 function aguaRio(x0,y0,w,h,t,pal,vert){
-  if(__MEAS.on){R(x0,y0,w,h,'#000');return;}
+  if((__MEAS.on&&C===window.__SCR)){R(x0,y0,w,h,'#000');return;}
   C.drawImage(baseAgua(w,h,pal,vert),x0,y0);
   // margem: sombra da borda e linha molhada
   if(!vert){R(x0,y0,w,3,'rgba(15,40,45,.35)');R(x0,y0+3,w,1,'rgba(255,255,255,.18)');}
@@ -7520,7 +7520,7 @@ function geraArvore(kind,v,sw){const k=kind+v+sw;if(ARVC.has(k))return ARVC.get(
   if(kind==='mang')for(const [a,b] of [[-7,-22],[6,-27],[10,-19],[-2,-33],[-11,-29]]){R(ox+a,oy+b,3,4,'#5a2a10');R(ox+a,oy+b,2,3,'#e8a63a');R(ox+a,oy+b,1,1,'#ffe08a');R(ox+a+1,oy+b+2,1,1,'#d9542b');}
   if(kind==='ipe')for(let i=0;i<8;i++){const x=Math.round((rr()-.5)*30);R(ox+x,oy-1-Math.round(rr()*2),2,1,P[3]);}
   C=C0;const o={img:cv2,ox,oy,w:W,h:H};ARVC.set(k,o);return o;}
-function blit(o,x,y){const X=Math.round(x)-o.ox,Y=Math.round(y)-o.oy;if(__MEAS.on){R(X+10,Y+12,o.w-20,o.h-12,'#000');return;}C.drawImage(o.img,X,Y);}
+function blit(o,x,y){const X=Math.round(x)-o.ox,Y=Math.round(y)-o.oy;if((__MEAS.on&&C===window.__SCR)){R(X+10,Y+12,o.w-20,o.h-12,'#000');return;}C.drawImage(o.img,X,Y);}
 arvore=function(x,y,t,kind){const v=Math.floor(hash(Math.round(x),Math.round(y))*4),sw=Math.round(Math.sin(t*1.2+x*.07)*.7);blit(geraArvore(kind||'verde',v,sw),x,y);};
 window.__arvore=arvore;
 
@@ -7712,7 +7712,7 @@ function geraCajG(){const w=150,h=96,cv=document.createElement('canvas');cv.widt
   C=C0;return {img:cv,w,h,ox:x,oy:y};}
 function smCajueiroGigante(t){const x=32*T+8,y=26*T+12;R(x-66,y-3,132,5,'rgba(40,25,10,.2)');
   for(const s of [-1,1]){R(x+s*44-1,y-14,3,14,OUT);R(x+s*44,y-13,1,13,'#9a7a5a');}
-  if(!CAJG)CAJG=geraCajG();const X=x-CAJG.ox,Y=y-CAJG.oy;if(__MEAS.on){R(X+10,Y+10,CAJG.w-20,CAJG.h-10,'#000');return;}C.drawImage(CAJG.img,X,Y);}
+  if(!CAJG)CAJG=geraCajG();const X=x-CAJG.ox,Y=y-CAJG.oy;if((__MEAS.on&&C===window.__SCR)){R(X+10,Y+10,CAJG.w-20,CAJG.h-10,'#000');return;}C.drawImage(CAJG.img,X,Y);}
 function smAbelha(t){const x=45*T+8,y=25*T+14;R(x-14,y-2,28,4,'rgba(40,25,10,.2)');
   R(x-12,y-12,24,12,OUT);R(x-11,y-11,22,11,'#c9c2b2');R(x-11,y-11,22,2,'#ddd7c9');R(x-11,y-3,22,1,'#a8a294');
   const b=Math.round(Math.sin(t*2)*1),by=y-26+b;
@@ -9138,7 +9138,7 @@ async function entrar(){blip();if(!(await iniciar())){toast('😕 O login não c
 async function sair(){blip();if(!auth)return;await enviar(false);await auth.signOut();toast('👋 Você saiu. O progresso continua neste aparelho e na sua conta.');}
 
 // ---------- tela ----------
-const AVISO='<small style="display:block;margin-top:8px;opacity:.8;line-height:1.35">🔒 Ao entrar, guardamos seu nome, e-mail e o progresso do jogo, só para você continuar em qualquer aparelho. Ninguém mais vê seus dados. Você pode sair quando quiser; para apagar tudo, toque em ☁️ e em <b>Apagar meus dados</b>.</small>';
+const AVISO='<small style="display:block;margin-top:8px;opacity:.8;line-height:1.35">🔒 Ao entrar com o Google, guardamos seu nome, e-mail e o progresso do jogo, só para você continuar em qualquer aparelho. O progresso fica no Firebase (Google), em servidores no Brasil; o login é feito pelo próprio Google. Ninguém mais vê seus dados e não usamos para anúncios. Você pode sair quando quiser; para apagar tudo, toque em ☁️ e em <b>Apagar meus dados</b>.</small>';
 function quando(t){if(!t)return'';const s=Math.round((Date.now()-t)/1000);if(s<60)return'agora mesmo';const mi=Math.round(s/60);if(mi<60)return`há ${mi} min`;const h=Math.round(mi/60);if(h<24)return`há ${h} h`;return new Date(t).toLocaleDateString('pt-BR');}
 function painel(){blip();
   if(!user){showOffers('☁️ Salvar na sua conta','',[{label:'🔵 Entrar com Google',fn:entrar}],'Agora não');
