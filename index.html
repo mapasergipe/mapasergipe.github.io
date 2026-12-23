@@ -9041,7 +9041,7 @@ const rnR=render;render=function(t){const dt=ultT===null?0:Math.max(0,Math.min(.
 try{realcaChao();if(window.__achaAgua)__achaAgua();}catch(e){}})();
 // ================= CÓDIGO DE PROGRESSO (levar o jogo para outro aparelho) =================
 (function(){
-const PRE='arretado-',FORA=new Set(['arretado-zoom']),TAG='SERGIPE1';
+const PRE='arretado-',FORA=new Set(['arretado-zoom','arretado-nuvem']),TAG='SERGIPE1';
 function juntar(){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(PRE)&&!FORA.has(k))o[k]=localStorage.getItem(k);}return o;}
 const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
 const deb64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};
@@ -9070,9 +9070,101 @@ function carregar(){blip();setTimeout(()=>{showOffers('📥 Carregar progresso',
   $('ofP').innerHTML='<div style="text-align:left;font-size:15px;line-height:1.4">Cole aqui o código que você guardou. O progresso deste aparelho vai ser trocado pelo do código.</div>'+caixa('progIn',false);const ta=$('progIn');ta.onkeydown=e=>e.stopPropagation();setTimeout(()=>{try{ta.focus();}catch(e){}},50);},0);
   async function usar(){const txt=$('progIn').value;let d;try{d=await ler(txt);}catch(e){setTimeout(()=>{carregar();setTimeout(()=>{const t=$('progIn');if(t)t.value=txt;toast('😕 Esse código não parece certo. Confira se copiou ele inteiro.');},60);},0);return;}
     setTimeout(()=>{showOffers('📥 Trocar o progresso?',`O código tem: ${resumo(d)}.\n\nO progresso deste aparelho será substituído.`,[{label:'🔄 Sim, carregar',fn:()=>{try{aplicar(d);}catch(e){toast('😕 Não deu para salvar neste navegador.');return;}toast('✅ Progresso carregado! Abrindo o jogo...');setTimeout(()=>location.reload(),900);}}],'Cancelar');},0);}}
-window.__progresso={gerar,ler,aplicar,juntar,salvar,carregar};
-const col=$('zoomCol');if(col&&!$('bProg')){const b=document.createElement('button');b.id='bProg';b.className='panel btn';b.setAttribute('aria-label','Salvar ou carregar progresso');b.textContent='💾';b.onclick=salvar;col.appendChild(b);}
-const row=document.querySelector('#araUI .iRow');if(row&&!$('bProgIntro')){const b=document.createElement('button');b.id='bProgIntro';b.className='panel btn';b.textContent='📥 Tenho um código';b.onclick=carregar;row.after(Object.assign(document.createElement('div'),{className:'iRow'}));row.nextSibling.appendChild(b);}
+window.__progresso={gerar,ler,aplicar,juntar,salvar,carregar,resumo};
+})();
+// ================= LOGIN COM GOOGLE + PROGRESSO NA NUVEM (Firebase) =================
+(function(){
+const FB_CFG={apiKey:"AIzaSyCAXUWaf2oTDvaFcvgA1irZH5t7vde-C9A",authDomain:"mapa-sergipe-7fa70.firebaseapp.com",projectId:"mapa-sergipe-7fa70",storageBucket:"mapa-sergipe-7fa70.firebasestorage.app",messagingSenderId:"262792105144",appId:"1:262792105144:web:fc120fd2afe03e4852784d"};
+const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
+const META='arretado-nuvem';
+const P=window.__progresso;if(!P)return;
+let auth=null,db=null,user=null,pronto=false,ocupado=false,ultimoEnvio=0,erroNuvem=false,fila=null;
+const lsGet=(k)=>{try{return localStorage.getItem(k);}catch(e){return null;}};
+const meta=()=>{try{return JSON.parse(lsGet(META)||'null')||{};}catch(e){return {};}};
+const setMeta=(m)=>{try{localStorage.setItem(META,JSON.stringify(m));}catch(e){}};
+function hash(o){const s=JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(36)+'.'+s.length;}
+function vazio(d){let mis=0;try{mis=Object.values(JSON.parse(d['arretado-mis']||'{}')).filter(v=>v==='done').length;}catch(e){}
+  const car=Object.keys(d).filter(k=>k.startsWith('arretado-stamp')).length,h=parseInt(d['arretado-hist']||'0')||0,tot=parseInt(d['arretado-din-tot']||'0')||0;
+  return mis===0&&car===0&&h===0&&tot<60;}
+const resumo=d=>P.resumo?P.resumo(d):'';
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function script(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s);});}
+async function carregaSDK(){if(window.firebase&&window.firebase.firestore)return;
+  await script(SDK+'firebase-app-compat.js');await Promise.all([script(SDK+'firebase-auth-compat.js'),script(SDK+'firebase-firestore-compat.js')]);}
+const docRef=()=>db.collection('saves').doc(user.uid);
+
+// ---------- envio ----------
+async function enviar(forca){if(!user||!db)return false;const d=P.juntar(),h=hash(d),m=meta();
+  if(!forca&&m.uid===user.uid&&m.h===h)return true;
+  try{const t=Date.now();await docRef().set({v:1,t,d});setMeta({uid:user.uid,h,t});ultimoEnvio=t;erroNuvem=false;atualizaBotao();return true;}
+  catch(e){erroNuvem=true;atualizaBotao();console.warn('nuvem: falha ao salvar',e&&e.code);return false;}}
+function agendar(){clearTimeout(fila);fila=setTimeout(()=>enviar(false),1500);}
+
+// ---------- sincronização ao entrar ----------
+function usarNuvem(c){P.aplicar(c.d);setMeta({uid:user.uid,h:hash(c.d),t:c.t});toast('☁️ Progresso da nuvem carregado! Abrindo o jogo...');setTimeout(()=>location.reload(),900);}
+async function sincronizar(){if(!user||ocupado)return;ocupado=true;
+  try{const snap=await docRef().get();const local=P.juntar(),hl=hash(local),m=meta();
+    if(!snap.exists){await enviar(true);toast('☁️ Pronto! Seu progresso agora fica salvo na sua conta.');return;}
+    const c=snap.data()||{};if(!c.d||typeof c.d!=='object'){await enviar(true);return;}
+    for(const k of Object.keys(c.d))if(!k.startsWith('arretado-')||typeof c.d[k]!=='string')delete c.d[k];
+    const hc=hash(c.d);
+    if(hc===hl){setMeta({uid:user.uid,h:hl,t:c.t||Date.now()});return;}
+    const mesmo=m.uid===user.uid,localMudou=!mesmo||m.h!==hl,nuvemMudou=!mesmo||(c.t||0)!==m.t;
+    if(mesmo&&!localMudou&&nuvemMudou)return usarNuvem(c);
+    if(mesmo&&localMudou&&!nuvemMudou){await enviar(true);return;}
+    if(vazio(local))return usarNuvem(c);
+    if(vazio(c.d)){await enviar(true);return;}
+    escolher(c,local);
+  }catch(e){erroNuvem=true;atualizaBotao();console.warn('nuvem: falha ao ler',e&&e.code);toast('😕 Não consegui falar com a nuvem agora. Seu progresso continua salvo neste aparelho.');}
+  finally{ocupado=false;}}
+function escolher(c,local){setTimeout(()=>{showOffers('☁️ Qual progresso usar?',
+  `Na sua conta: ${resumo(c.d)}\n\nNeste aparelho: ${resumo(local)}\n\nO outro será substituído.`,
+  [{label:'☁️ Usar o da conta',fn:()=>usarNuvem(c)},{label:'📱 Usar o deste aparelho',fn:()=>{enviar(true).then(ok=>toast(ok?'☁️ Progresso deste aparelho salvo na conta.':'😕 Não deu para salvar agora.'));}}],null);},0);}
+
+// ---------- login / logout ----------
+async function iniciar(){if(pronto)return true;if(!FB_CFG||!FB_CFG.apiKey)return false;
+  try{await carregaSDK();if(!firebase.apps.length)firebase.initializeApp(FB_CFG);auth=firebase.auth();db=firebase.firestore();
+    auth.onAuthStateChanged(u=>{user=u||null;atualizaBotao();if(user)sincronizar();});
+    try{await auth.getRedirectResult();}catch(e){}
+    pronto=true;return true;}catch(e){console.warn('nuvem: SDK',e);return false;}}
+async function entrar(){blip();if(!(await iniciar())){toast('😕 O login não carregou. Confira a internet e tente de novo.');return;}
+  const prov=new firebase.auth.GoogleAuthProvider();prov.setCustomParameters({prompt:'select_account'});
+  try{await auth.signInWithPopup(prov);}
+  catch(e){const c=e&&e.code||'';
+    if(c==='auth/popup-blocked'||c==='auth/operation-not-supported-in-this-environment'){try{await auth.signInWithRedirect(prov);}catch(e2){toast('😕 Não deu para abrir o login. Tente em outro navegador.');}}
+    else if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'){}
+    else if(c==='auth/unauthorized-domain')toast('😕 Este endereço ainda não está liberado para login.');
+    else toast('😕 Não deu para entrar agora. Tente de novo.');}}
+async function sair(){blip();if(!auth)return;await enviar(false);await auth.signOut();toast('👋 Você saiu. O progresso continua neste aparelho e na sua conta.');}
+
+// ---------- tela ----------
+const AVISO='<small style="display:block;margin-top:8px;opacity:.8;line-height:1.35">🔒 Ao entrar, guardamos seu nome, e-mail e o progresso do jogo, só para você continuar em qualquer aparelho. Ninguém mais vê seus dados. Você pode sair quando quiser; para apagar tudo, toque em ☁️ e em <b>Apagar meus dados</b>.</small>';
+function quando(t){if(!t)return'';const s=Math.round((Date.now()-t)/1000);if(s<60)return'agora mesmo';const mi=Math.round(s/60);if(mi<60)return`há ${mi} min`;const h=Math.round(mi/60);if(h<24)return`há ${h} h`;return new Date(t).toLocaleDateString('pt-BR');}
+function painel(){blip();
+  if(!user){showOffers('☁️ Salvar na sua conta','',[{label:'🔵 Entrar com Google',fn:entrar}],'Agora não');
+    $('ofP').innerHTML='<div style="text-align:left;font-size:15px;line-height:1.4">Entre com sua conta Google e seu progresso fica salvo sozinho. Em outro celular ou computador, é só entrar com a mesma conta e continuar de onde parou.'+AVISO+'</div>';addCodigo();return;}
+  const m=meta(),st=erroNuvem?'⚠️ Não consegui salvar agora; vou tentar de novo.':(m.t?'✅ Salvo na conta '+quando(m.t)+'.':'');
+  showOffers('☁️ Sua conta','',[{label:'💾 Salvar agora',fn:()=>enviar(true).then(ok=>toast(ok?'☁️ Salvo na sua conta!':'😕 Não deu para salvar agora.'))},{label:'🚪 Sair',fn:sair}],'Fechar');
+  $('ofP').innerHTML='<div style="text-align:left;font-size:15px;line-height:1.4">Conectado como <b>'+esc(user.displayName||'jogador')+'</b><br><small>'+esc(user.email||'')+'</small><br><br>'+esc(st)+'<br><small>'+esc(resumo(P.juntar()))+'</small></div>';
+  const ap=document.createElement('button');ap.className='panel btn';ap.style.cssText='margin-top:10px;font-size:13px;opacity:.85';ap.textContent='🗑️ Apagar meus dados da nuvem';ap.onclick=apagar;$('ofP').appendChild(ap);addCodigo();}
+function addCodigo(){const a=document.createElement('button');a.className='panel btn';a.style.cssText='margin-top:8px;font-size:13px;opacity:.85';a.textContent='🔑 Usar código de progresso';a.onclick=()=>{setTimeout(P.salvar,0);};$('ofP').appendChild(a);}
+function apagar(){setTimeout(()=>{showOffers('🗑️ Apagar seus dados?','Seu progresso salvo na conta será apagado da nuvem e você sairá. O progresso deste aparelho continua aqui.',
+  [{label:'🗑️ Sim, apagar',fn:async()=>{try{await docRef().delete();setMeta({});await auth.signOut();toast('🗑️ Dados apagados da nuvem.');}catch(e){toast('😕 Não deu para apagar agora.');}}}],'Cancelar');},0);}
+function atualizaBotao(){const b=$('bNuvem');if(b){b.textContent=user?(erroNuvem?'⚠️':'☁️'):'☁️';b.title=user?'Conectado: '+(user.displayName||''):'Entrar para salvar';b.classList.toggle('on',!!user);}
+  const bi=$('bNuvemIntro');if(bi)bi.textContent=user?'☁️ '+(user.displayName?user.displayName.split(' ')[0]:'Conectado'):'☁️ Entrar para salvar';}
+
+const col=$('zoomCol');if(col&&!$('bNuvem')){const b=document.createElement('button');b.id='bNuvem';b.className='panel btn';b.setAttribute('aria-label','Conta e progresso na nuvem');b.onclick=painel;col.appendChild(b);}
+const row=document.querySelector('#araUI .iRow');if(row&&!$('bNuvemIntro')){const r2=document.createElement('div');r2.className='iRow';const b=document.createElement('button');b.id='bNuvemIntro';b.className='panel btn';b.onclick=()=>user?painel():entrar();r2.appendChild(b);row.after(r2);}
+atualizaBotao();
+
+// salva sozinho quando o progresso muda, a cada 20 s, e ao sair da página
+setInterval(()=>{if(user&&!ocupado)enviar(false);},20000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&user)enviar(false);});
+window.addEventListener('pagehide',()=>{if(user)enviar(false);});
+try{const si=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){si.call(this,k,v);if(this===localStorage&&user&&!ocupado&&typeof k==='string'&&k.startsWith('arretado-')&&k!==META&&k!=='arretado-zoom')agendar();};}catch(e){}
+// abre a sessão já salva (se a pessoa entrou antes) sem atrasar o início do jogo
+if(lsGet(META)&&meta().uid)setTimeout(iniciar,300);else setTimeout(iniciar,4000);
+window.__nuvem={entrar,sair,enviar,sincronizar,painel,get user(){return user;}};
 })();
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;
   if(mg.on){if(mg.state==='intro'){mgSize();}mgUpdate(dt);mgRender();}else{TXTQ.length=0;update(dt);render(time);flushTxt();}requestAnimationFrame(loop);}
